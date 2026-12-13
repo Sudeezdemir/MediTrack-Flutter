@@ -39,9 +39,7 @@ class NotificationService {
     final endDateOnly = DateTime(end.year, end.month, end.day);
     if (endDateOnly.isBefore(todayDate)) return;
     final endOfSchedule = endDateOnly;
-    if (endOfSchedule.isBefore(
-      todayDate,
-    )) {
+    if (endOfSchedule.isBefore(todayDate)) {
       return;
     }
 
@@ -73,11 +71,13 @@ class NotificationService {
               android: AndroidNotificationDetails(
                 'meditrack_medicine',
                 'İlaç Hatırlatmaları',
-                channelDescription: 'İlaç kullanım zamanları için hatırlatmalar',
+                channelDescription:
+                    'İlaç kullanım zamanları için hatırlatmalar',
                 importance: Importance.high,
                 priority: Priority.high,
               ),
             ),
+            payload: 'medicine:$medicineId',
             androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           );
         }
@@ -88,11 +88,10 @@ class NotificationService {
   }
 
   Future<void> cancelMedicineNotifications(int medicineId) async {
-    for (var timeIndex = 0; timeIndex < 24; timeIndex++) {
-      for (var dayIndex = 0; dayIndex < 366; dayIndex++) {
-        await _notifications.cancel(
-          id: medicineId * 10000 + timeIndex * 366 + dayIndex,
-        );
+    final pending = await _notifications.pendingNotificationRequests();
+    for (final notification in pending) {
+      if (notification.payload == 'medicine:$medicineId') {
+        await _notifications.cancel(id: notification.id);
       }
     }
   }
@@ -125,6 +124,7 @@ class NotificationService {
           importance: Importance.high,
         ),
       ),
+      payload: 'appointment:${appointment.id}',
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
     );
   }

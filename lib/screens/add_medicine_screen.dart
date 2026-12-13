@@ -213,26 +213,33 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
               return widget.medicine!.id!;
             })();
 
-      if (settings.notificationsEnabled) {
-        await NotificationService.instance.scheduleMedicineNotifications(
-          medicineId: medicineId,
-          medicineName: medicine.name,
-          endDate: medicine.endDate,
-          times: reminderTimes,
-        );
-      } else {
-        await NotificationService.instance.cancelMedicineNotifications(
-          medicineId,
-        );
+      var notificationFailure = false;
+      try {
+        if (settings.notificationsEnabled) {
+          await NotificationService.instance.scheduleMedicineNotifications(
+            medicineId: medicineId,
+            medicineName: medicine.name,
+            endDate: medicine.endDate,
+            times: reminderTimes,
+          );
+        } else {
+          await NotificationService.instance.cancelMedicineNotifications(
+            medicineId,
+          );
+        }
+      } catch (_) {
+        notificationFailure = true;
       }
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            widget.medicine == null
+            notificationFailure
+                ? 'İlaç kaydedildi; hatırlatma planlanamadı.'
+                : widget.medicine == null
                 ? 'İlaç başarıyla eklendi'
-                    : 'İlaç bilgileri güncellendi',
+                : 'İlaç bilgileri güncellendi',
           ),
         ),
       );
@@ -240,9 +247,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('İlaç kaydedilirken bir hata oluştu.'),
-        ),
+        const SnackBar(content: Text('İlaç kaydedilirken bir hata oluştu.')),
       );
     } finally {
       if (mounted) setState(() => saving = false);

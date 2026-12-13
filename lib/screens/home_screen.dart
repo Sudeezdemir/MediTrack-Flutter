@@ -5,8 +5,11 @@ import 'package:provider/provider.dart';
 import '../providers/medicine_provider.dart';
 import '../providers/appointment_provider.dart';
 import '../providers/notification_provider.dart';
+import '../models/medicine.dart';
 import '../utils/app_colors.dart';
 import '../models/medicine_log.dart';
+import '../utils/dose_planner.dart';
+import 'appointments_screen.dart';
 import 'add_medicine_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -130,12 +133,14 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             GridView.count(
-              crossAxisCount: 4,
+              crossAxisCount: MediaQuery.sizeOf(context).width >= 600 ? 4 : 2,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 8,
               crossAxisSpacing: 8,
-              childAspectRatio: .82,
+              childAspectRatio: MediaQuery.sizeOf(context).width >= 600
+                  ? .95
+                  : 1.65,
               children: [
                 _QuickAction(
                   icon: Icons.add_circle_outline,
@@ -159,8 +164,8 @@ class HomeScreen extends StatelessWidget {
                 ),
                 _QuickAction(
                   icon: Icons.event_available_outlined,
-                  label: 'Randevu',
-                  onTap: () => onNavigate(3),
+                  label: 'Randevu Ekle',
+                  onTap: () => showAppointmentForm(context),
                 ),
               ],
             ),
@@ -214,7 +219,11 @@ class HomeScreen extends StatelessWidget {
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           subtitle: Text(
-                            '${medicine.dosage} • $time • ${status == 'taken' ? 'Alındı' : status == 'skipped' ? 'Atlandı' : 'Bekliyor'}',
+                            '${medicine.dosage} • $time • ${status == 'taken'
+                                ? 'Alındı'
+                                : status == 'skipped'
+                                ? 'Atlandı'
+                                : 'Bekliyor'}',
                           ),
                           trailing: status == 'taken'
                               ? const Icon(
@@ -310,18 +319,14 @@ class _SummaryCard extends StatelessWidget {
 }
 
 class _NextReminderCard extends StatelessWidget {
-  final List<dynamic> medicines;
+  final List<Medicine> medicines;
   const _NextReminderCard({required this.medicines});
   @override
   Widget build(BuildContext context) {
-    String next = 'Hatırlatma bulunmuyor';
-    if (medicines.isNotEmpty) {
-      final reminderTimes =
-          medicines.expand((m) => m.reminderTimes as List<String>).toList()
-            ..sort();
-      if (reminderTimes.isNotEmpty)
-        next = '${reminderTimes.first} - Bir sonraki hatırlatma';
-    }
+    final nextDose = findNextDose(medicines, DateTime.now());
+    final title = nextDose == null
+        ? 'Hatırlatma bulunmuyor'
+        : '${nextDose.time} • ${nextDose.medicineName}';
     return Card(
       color: AppColors.navy,
       child: ListTile(
@@ -334,15 +339,17 @@ class _NextReminderCard extends StatelessWidget {
           child: Icon(Icons.access_alarm, color: Colors.white),
         ),
         title: Text(
-          next,
+          title,
           style: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.w800,
           ),
         ),
-        subtitle: const Text(
-          'İlaç kullanımınızı takip edin',
-          style: TextStyle(color: Colors.white70),
+        subtitle: Text(
+          nextDose == null
+              ? 'İlaç eklediğinizde sıradaki doz burada görünür.'
+              : nextDose.dosage,
+          style: const TextStyle(color: Colors.white70),
         ),
       ),
     );

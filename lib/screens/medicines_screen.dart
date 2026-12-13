@@ -18,6 +18,11 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
   String query = '';
   String filter = 'Tümü';
 
+  Future<void> _openAddMedicine() => Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => const AddMedicineScreen()),
+  );
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<MedicineProvider>();
@@ -36,10 +41,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
           IconButton(
             tooltip: 'İlaç ekle',
             icon: const Icon(Icons.add),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const AddMedicineScreen()),
-            ),
+            onPressed: _openAddMedicine,
           ),
         ],
       ),
@@ -73,11 +75,13 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
             child: provider.loading
                 ? const Center(child: CircularProgressIndicator())
                 : medicines.isEmpty
-                ? const EmptyState(
+                ? EmptyState(
                     icon: Icons.medication_outlined,
                     title: 'İlaç bulunamadı',
                     message:
                         'Yeni bir ilaç ekleyerek takibinizi başlatabilirsiniz.',
+                    actionLabel: 'İlaç Ekle',
+                    onAction: _openAddMedicine,
                   )
                 : RefreshIndicator(
                     onRefresh: provider.load,
@@ -197,24 +201,47 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                                                   ),
                                                 );
                                             if (confirmed == true) {
-                                              if (medicine.id != null)
-                                                await NotificationService
-                                                    .instance
-                                                    .cancelMedicineNotifications(
-                                                      medicine.id!,
-                                                    );
-                                              await provider.delete(
-                                                medicine.id!,
-                                              );
-                                              if (context.mounted)
+                                              var notificationFailure = false;
+                                              if (medicine.id != null) {
+                                                try {
+                                                  await NotificationService
+                                                      .instance
+                                                      .cancelMedicineNotifications(
+                                                        medicine.id!,
+                                                      );
+                                                } catch (_) {
+                                                  notificationFailure = true;
+                                                }
+                                              }
+                                              try {
+                                                await provider.delete(
+                                                  medicine.id!,
+                                                );
+                                              } catch (_) {
+                                                if (context.mounted) {
+                                                  ScaffoldMessenger.of(context)
+                                                      .showSnackBar(
+                                                        const SnackBar(
+                                                          content: Text(
+                                                            'İlaç silinemedi.',
+                                                          ),
+                                                        ),
+                                                      );
+                                                }
+                                                return;
+                                              }
+                                              if (context.mounted) {
                                                 ScaffoldMessenger.of(context)
                                                     .showSnackBar(
-                                                      const SnackBar(
+                                                      SnackBar(
                                                         content: Text(
-                                                          'İlaç silindi',
+                                                          notificationFailure
+                                                              ? 'İlaç silindi; hatırlatma iptal edilemedi.'
+                                                              : 'İlaç silindi.',
                                                         ),
                                                       ),
                                                     );
+                                              }
                                             }
                                           }
                                         },
