@@ -131,12 +131,38 @@ class MedicineDetailScreen extends StatelessWidget {
                 ),
               );
               if (confirmed == true) {
-                if (medicine.id != null)
-                  await NotificationService.instance
-                      .cancelMedicineNotifications(medicine.id!);
+                var notificationFailure = false;
+                if (medicine.id != null) {
+                  try {
+                    await NotificationService.instance
+                        .cancelMedicineNotifications(medicine.id!);
+                  } catch (_) {
+                    notificationFailure = true;
+                  }
+                }
                 if (!context.mounted) return;
-                await context.read<MedicineProvider>().delete(medicine.id!);
-                if (context.mounted) Navigator.pop(context);
+                try {
+                  await context.read<MedicineProvider>().delete(medicine.id!);
+                } catch (_) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('İlaç silinemedi.')),
+                    );
+                  }
+                  return;
+                }
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        notificationFailure
+                            ? 'İlaç silindi; hatırlatma iptal edilemedi.'
+                            : 'İlaç silindi.',
+                      ),
+                    ),
+                  );
+                  Navigator.pop(context);
+                }
               }
             },
             icon: const Icon(Icons.delete_outline),

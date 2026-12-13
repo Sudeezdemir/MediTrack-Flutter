@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
@@ -39,6 +40,9 @@ class MediTrackApp extends StatelessWidget {
         builder: (_, settings, _) => MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'MediTrack',
+          locale: const Locale('tr', 'TR'),
+          supportedLocales: const [Locale('tr', 'TR'), Locale('en', 'US')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
           themeMode: settings.darkTheme ? ThemeMode.dark : ThemeMode.light,
@@ -126,46 +130,42 @@ class _MainNavigationState extends State<MainNavigation> {
               ],
             );
           }
-          return Column(
-            children: [
-              content,
-            ],
-          );
+          return Column(children: [content]);
         },
       ),
       bottomNavigationBar: MediaQuery.sizeOf(context).width >= 900
           ? null
           : NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (value) => setState(() => _index = value),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Ana Sayfa',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.medication_outlined),
-            selectedIcon: Icon(Icons.medication),
-            label: 'İlaçlarım',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month),
-            label: 'Takvim',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.event_outlined),
-            selectedIcon: Icon(Icons.event),
-            label: 'Randevular',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Profil',
-          ),
-        ],
-      ),
+              selectedIndex: _index,
+              onDestinationSelected: (value) => setState(() => _index = value),
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home),
+                  label: 'Ana Sayfa',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.medication_outlined),
+                  selectedIcon: Icon(Icons.medication),
+                  label: 'İlaçlarım',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.calendar_month_outlined),
+                  selectedIcon: Icon(Icons.calendar_month),
+                  label: 'Takvim',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.event_outlined),
+                  selectedIcon: Icon(Icons.event),
+                  label: 'Randevular',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outline),
+                  selectedIcon: Icon(Icons.person),
+                  label: 'Profil',
+                ),
+              ],
+            ),
     );
   }
 }

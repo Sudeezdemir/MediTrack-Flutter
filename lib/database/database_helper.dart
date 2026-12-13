@@ -1,8 +1,8 @@
-import 'package:path/path.dart';
 import 'package:flutter/foundation.dart';
-import 'dart:io';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
+import 'package:path/path.dart';
+import 'package:sqflite/sqflite.dart';
+
+import 'database_opener.dart';
 
 class DatabaseHelper {
   DatabaseHelper._();
@@ -14,20 +14,17 @@ class DatabaseHelper {
     return _database!;
   }
 
+  Future<void> _onConfigure(Database db) async {
+    await db.execute('PRAGMA foreign_keys = ON');
+  }
+
   Future<Database> _initDatabase() async {
-    if (kIsWeb) {
-      databaseFactory = databaseFactoryFfiWeb;
-    } else if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
-    }
+    await configureDatabaseFactory();
     final path = join(await getDatabasesPath(), 'meditrack.db');
     return openDatabase(
       path,
       version: 1,
-      onConfigure: (db) async {
-        await db.execute('PRAGMA foreign_keys = ON');
-      },
+      onConfigure: _onConfigure,
       onCreate: _createDatabase,
     );
   }
@@ -68,5 +65,29 @@ class DatabaseHelper {
       appointment_time TEXT NOT NULL,
       description TEXT
     )''');
+  }
+
+  @visibleForTesting
+  static Future<void> useInMemoryDatabase() async {
+    await _database?.close();
+    _database = await openInMemoryDatabase(instance._createDatabase);
+  }
+
+  @visibleForTesting
+  static Future<void> useDatabaseFile(String path) async {
+    await configureDatabaseFactory();
+    await _database?.close();
+    _database = await openDatabase(
+      path,
+      version: 1,
+      onConfigure: instance._onConfigure,
+      onCreate: instance._createDatabase,
+    );
+  }
+
+  @visibleForTesting
+  static Future<void> closeForTests() async {
+    await _database?.close();
+    _database = null;
   }
 }
