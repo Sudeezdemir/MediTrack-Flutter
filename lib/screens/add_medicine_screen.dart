@@ -26,6 +26,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
   DateTime end = DateTime.now().add(const Duration(days: 7));
   final List<TimeOfDay> times = [];
   bool catalogLoading = false;
+  bool saving = false;
   List<ApiMedicine> catalog = const [];
 
   @override
@@ -82,6 +83,19 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
     );
     if (selected != null && !times.contains(selected))
       setState(() => times.add(selected));
+  }
+
+  Future<void> editTime(TimeOfDay oldTime) async {
+    final selected = await showTimePicker(
+      context: context,
+      initialTime: oldTime,
+    );
+    if (selected != null) {
+      setState(() {
+        times.remove(oldTime);
+        if (!times.contains(selected)) times.add(selected);
+      });
+    }
   }
 
   Future<void> searchCatalog() async {
@@ -142,6 +156,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
   }
 
   Future<void> save() async {
+    if (saving) return;
     if (!formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Zorunlu alanları kontrol edin')),
@@ -187,39 +202,51 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
       reminderTimes: reminderTimes,
     );
 
-    final provider = context.read<MedicineProvider>();
-    final settings = context.read<NotificationProvider>();
-    if (widget.medicine == null)
-      await provider.add(medicine);
-    else
-      await provider.update(medicine);
+    setState(() => saving = true);
+    try {
+      final provider = context.read<MedicineProvider>();
+      final settings = context.read<NotificationProvider>();
+      final medicineId = widget.medicine == null
+          ? await provider.add(medicine)
+          : await (() async {
+              await provider.update(medicine);
+              return widget.medicine!.id!;
+            })();
 
-    if (settings.notificationsEnabled) {
-      final id =
-          widget.medicine?.id ??
-          provider.medicines
-              .firstWhere((item) => item.name == medicine.name)
-              .id;
-      if (id != null)
+      if (settings.notificationsEnabled) {
         await NotificationService.instance.scheduleMedicineNotifications(
-          medicineId: id,
+          medicineId: medicineId,
           medicineName: medicine.name,
           endDate: medicine.endDate,
           times: reminderTimes,
         );
-    }
+      } else {
+        await NotificationService.instance.cancelMedicineNotifications(
+          medicineId,
+        );
+      }
 
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          widget.medicine == null
-              ? 'İlaç başarıyla eklendi'
-              : 'İlaç bilgileri güncellendi',
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.medicine == null
+                ? 'İlaç başarıyla eklendi'
+                    : 'İlaç bilgileri güncellendi',
+          ),
         ),
-      ),
-    );
-    Navigator.pop(context);
+      );
+      Navigator.pop(context);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('İlaç kaydedilirken bir hata oluştu.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
   }
 
   @override
@@ -330,6 +357,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                 ...times.map(
                   (time) => InputChip(
                     label: Text(time.format(context)),
+                    onPressed: () => editTime(time),
                     onDeleted: () => setState(() => times.remove(time)),
                   ),
                 ),
@@ -350,15 +378,21 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
             ),
             const SizedBox(height: 20),
             FilledButton(
-              onPressed: save,
+              onPressed: saving ? null : save,
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
               ),
-              child: Text(
-                widget.medicine == null
-                    ? 'İlacı Kaydet'
-                    : 'Değişiklikleri Kaydet',
-              ),
+              child: saving
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(
+                      widget.medicine == null
+                          ? 'İlacı Kaydet'
+                          : 'Değişiklikleri Kaydet',
+                    ),
             ),
           ],
         ),

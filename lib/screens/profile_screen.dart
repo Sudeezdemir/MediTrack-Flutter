@@ -80,6 +80,8 @@ class ProfileScreen extends StatelessWidget {
                             content: Text('Bildirim izni verilmedi'),
                           ),
                         );
+                    } else {
+                      await NotificationService.instance.cancelAll();
                     }
                   },
                 ),

@@ -29,19 +29,38 @@ class MedicineProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> add(Medicine medicine) async {
-    await _repository.insert(medicine);
-    await load();
+  Future<int> add(Medicine medicine) async {
+    try {
+      final id = await _repository.insert(medicine);
+      await load();
+      return id;
+    } catch (_) {
+      _error = 'İlaç kaydedilemedi.';
+      notifyListeners();
+      rethrow;
+    }
   }
 
   Future<void> update(Medicine medicine) async {
-    await _repository.update(medicine);
-    await load();
+    try {
+      await _repository.update(medicine);
+      await load();
+    } catch (_) {
+      _error = 'İlaç güncellenemedi.';
+      notifyListeners();
+      rethrow;
+    }
   }
 
   Future<void> delete(int id) async {
-    await _repository.delete(id);
-    await load();
+    try {
+      await _repository.delete(id);
+      await load();
+    } catch (_) {
+      _error = 'İlaç silinemedi.';
+      notifyListeners();
+      rethrow;
+    }
   }
 
   Future<List<MedicineLog>> logsForDate(String date) =>
