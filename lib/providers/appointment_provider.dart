@@ -12,18 +12,25 @@ class AppointmentProvider extends ChangeNotifier {
 
   List<Appointment> get appointments => List.unmodifiable(_appointments);
   bool get loading => _loading;
+  String? error;
 
   Future<void> load() async {
     _loading = true;
     notifyListeners();
-    _appointments = await _repository.getAll();
+    try {
+      _appointments = await _repository.getAll();
+      error = null;
+    } catch (_) {
+      error = 'Randevular yüklenemedi.';
+    }
     _loading = false;
     notifyListeners();
   }
 
-  Future<void> add(Appointment appointment) async {
-    await _repository.insert(appointment);
+  Future<int> add(Appointment appointment) async {
+    final id = await _repository.insert(appointment);
     await load();
+    return id;
   }
 
   Future<void> update(Appointment appointment) async {

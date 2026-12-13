@@ -15,6 +15,7 @@ class AppointmentsScreen extends StatelessWidget {
     BuildContext context, {
     Appointment? appointment,
   }) async {
+    var saving = false;
     final doctor = TextEditingController(text: appointment?.doctorName ?? '');
     final hospital = TextEditingController(
       text: appointment?.hospitalName ?? '',
@@ -109,7 +110,11 @@ class AppointmentsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
-                  onPressed: () async {
+                  onPressed: saving
+                      ? null
+                      : () async {
+                    setSheetState(() => saving = true);
+                    try {
                     if (!formKey.currentState!.validate()) return;
                     final item = Appointment(
                       id: appointment?.id,
@@ -122,13 +127,7 @@ class AppointmentsScreen extends StatelessWidget {
                     );
                     final provider = sheetContext.read<AppointmentProvider>();
                     if (appointment == null) {
-                      await provider.add(item);
-                      final id =
-                          provider.appointments
-                              .where((a) => a.doctorName == item.doctorName)
-                              .last
-                              .id ??
-                          0;
+                      final id = await provider.add(item);
                       await NotificationService.instance
                           .scheduleAppointmentNotification(
                             AppointmentData(
@@ -163,6 +162,17 @@ class AppointmentsScreen extends StatelessWidget {
                           ),
                         ),
                       );
+                    }
+                    } catch (_) {
+                      if (sheetContext.mounted) {
+                        ScaffoldMessenger.of(sheetContext).showSnackBar(
+                          const SnackBar(
+                            content: Text('Randevu kaydedilirken bir hata oluştu.'),
+                          ),
+                        );
+                      }
+                    } finally {
+                      saving = false;
                     }
                   },
                   style: FilledButton.styleFrom(

@@ -31,37 +31,45 @@ class MedicineRepository {
 
   Future<int> insert(Medicine medicine) async {
     final db = await dbHelper.database;
-    final id = await db.insert('medicines', medicine.toMap()..remove('id'));
-    for (final time in medicine.reminderTimes) {
-      await db.insert('medicine_schedules', {
-        'medicine_id': id,
-        'reminder_time': time,
-        'is_active': 1,
-      });
-    }
+    final id = await db.transaction((txn) async {
+      final medicineId = await txn.insert(
+        'medicines',
+        medicine.toMap()..remove('id'),
+      );
+      for (final time in medicine.reminderTimes) {
+        await txn.insert('medicine_schedules', {
+          'medicine_id': medicineId,
+          'reminder_time': time,
+          'is_active': 1,
+        });
+      }
+      return medicineId;
+    });
     return id;
   }
 
   Future<void> update(Medicine medicine) async {
     final db = await dbHelper.database;
-    await db.update(
-      'medicines',
-      medicine.toMap()..remove('id'),
-      where: 'id = ?',
-      whereArgs: [medicine.id],
-    );
-    await db.delete(
-      'medicine_schedules',
-      where: 'medicine_id = ?',
-      whereArgs: [medicine.id],
-    );
-    for (final time in medicine.reminderTimes) {
-      await db.insert('medicine_schedules', {
-        'medicine_id': medicine.id,
-        'reminder_time': time,
-        'is_active': 1,
-      });
-    }
+    await db.transaction((txn) async {
+      await txn.update(
+        'medicines',
+        medicine.toMap()..remove('id'),
+        where: 'id = ?',
+        whereArgs: [medicine.id],
+      );
+      await txn.delete(
+        'medicine_schedules',
+        where: 'medicine_id = ?',
+        whereArgs: [medicine.id],
+      );
+      for (final time in medicine.reminderTimes) {
+        await txn.insert('medicine_schedules', {
+          'medicine_id': medicine.id,
+          'reminder_time': time,
+          'is_active': 1,
+        });
+      }
+    });
   }
 
   Future<void> delete(int id) async {

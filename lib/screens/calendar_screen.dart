@@ -42,6 +42,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
               focusedDay: focused,
               selectedDayPredicate: (day) => isSameDay(selected, day),
               calendarFormat: CalendarFormat.month,
+              eventLoader: (day) {
+                return provider.medicines.where((medicine) {
+                  final start = DateTime.tryParse(medicine.startDate);
+                  final end = DateTime.tryParse(medicine.endDate);
+                  return start != null &&
+                      end != null &&
+                      !day.isBefore(start) &&
+                      !day.isAfter(end);
+                }).toList();
+              },
               availableCalendarFormats: const {
                 CalendarFormat.month: 'Aylık',
                 CalendarFormat.week: 'Haftalık',

@@ -6,6 +6,7 @@ import '../providers/medicine_provider.dart';
 import '../providers/appointment_provider.dart';
 import '../providers/notification_provider.dart';
 import '../utils/app_colors.dart';
+import '../models/medicine_log.dart';
 import 'add_medicine_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -71,26 +72,53 @@ class HomeScreen extends StatelessWidget {
                   ?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _SummaryCard(
-                    title: 'Toplam İlaç',
-                    value: '${active.length}',
-                    icon: Icons.medication_rounded,
-                    color: AppColors.primary,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _SummaryCard(
-                    title: 'Aktif',
-                    value: '${active.length}',
-                    icon: Icons.notifications_active_outlined,
-                    color: AppColors.softGreen,
-                  ),
-                ),
-              ],
+            FutureBuilder<List<MedicineLog>>(
+              future: medicineProvider.logsForDate(
+                DateFormat('yyyy-MM-dd').format(today),
+              ),
+              builder: (context, snapshot) {
+                final logs = snapshot.data ?? const <MedicineLog>[];
+                final taken = logs.where((log) => log.status == 'taken').length;
+                final planned = active.fold<int>(
+                  0,
+                  (count, medicine) => count + medicine.reminderTimes.length,
+                );
+                final pending = (planned - taken).clamp(0, planned);
+                return GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 1.55,
+                  children: [
+                    _SummaryCard(
+                      title: 'Toplam İlaç',
+                      value: '${medicineProvider.medicines.length}',
+                      icon: Icons.medication_rounded,
+                      color: AppColors.primary,
+                    ),
+                    _SummaryCard(
+                      title: 'Bugünkü Hatırlatma',
+                      value: '$planned',
+                      icon: Icons.notifications_active_outlined,
+                      color: AppColors.navy,
+                    ),
+                    _SummaryCard(
+                      title: 'Alınan',
+                      value: '$taken',
+                      icon: Icons.check_circle_outline,
+                      color: AppColors.softGreen,
+                    ),
+                    _SummaryCard(
+                      title: 'Bekleyen',
+                      value: '$pending',
+                      icon: Icons.schedule_outlined,
+                      color: Colors.orange,
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 10),
             _NextReminderCard(medicines: active),
@@ -151,35 +179,66 @@ class HomeScreen extends StatelessWidget {
                 ),
               )
             else
-              ...active
-                  .take(4)
-                  .map(
-                    (medicine) => Card(
-                      child: ListTile(
-                        leading: const CircleAvatar(
-                          backgroundColor: AppColors.primaryLight,
-                          child: Icon(
-                            Icons.medication,
-                            color: AppColors.primary,
+              FutureBuilder<List<MedicineLog>>(
+                future: medicineProvider.logsForDate(
+                  DateFormat('yyyy-MM-dd').format(today),
+                ),
+                builder: (context, snapshot) {
+                  final logs = snapshot.data ?? const <MedicineLog>[];
+                  final items = active.expand<Widget>((medicine) {
+                    if (medicine.reminderTimes.isEmpty) return const <Widget>[];
+                    return medicine.reminderTimes.map((time) {
+                      final log = logs.where(
+                        (item) =>
+                            item.medicineId == medicine.id &&
+                            item.scheduledTime == time,
+                      );
+                      final status = log.isEmpty ? 'pending' : log.first.status;
+                      return Card(
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: status == 'taken'
+                                ? const Color(0xFFE4F3EA)
+                                : AppColors.primaryLight,
+                            child: Icon(
+                              status == 'taken'
+                                  ? Icons.check
+                                  : Icons.medication,
+                              color: status == 'taken'
+                                  ? AppColors.softGreen
+                                  : AppColors.primary,
+                            ),
                           ),
-                        ),
-                        title: Text(
-                          medicine.name,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Text(medicine.dosage),
-                        trailing: Text(
-                          medicine.reminderTimes.isEmpty
-                              ? ''
-                              : medicine.reminderTimes.first,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
+                          title: Text(
+                            medicine.name,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
+                          subtitle: Text(
+                            '${medicine.dosage} • $time • ${status == 'taken' ? 'Alındı' : status == 'skipped' ? 'Atlandı' : 'Bekliyor'}',
+                          ),
+                          trailing: status == 'taken'
+                              ? const Icon(
+                                  Icons.check_circle,
+                                  color: AppColors.softGreen,
+                                )
+                              : FilledButton(
+                                  onPressed: () async {
+                                    await medicineProvider.setLogStatus(
+                                      medicine.id!,
+                                      DateFormat('yyyy-MM-dd').format(today),
+                                      time,
+                                      'taken',
+                                    );
+                                  },
+                                  child: const Text('Aldım'),
+                                ),
                         ),
-                      ),
-                    ),
-                  ),
+                      );
+                    });
+                  }).toList();
+                  return Column(children: items);
+                },
+              ),
             const SizedBox(height: 12),
             Text(
               'Yaklaşan Randevu',
